@@ -168,7 +168,7 @@ export default function Home() {
       </section>
 
       <section className="py-20 bg-background">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto px-4 sm:px-6 lg:p-8">
            <div className="text-center max-w-3xl mx-auto">
              <h2 className="text-3xl font-bold font-headline text-foreground">Explore PharmaTrack Lite</h2>
             <p className="mt-4 text-muted-foreground text-lg">
@@ -221,3 +221,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
