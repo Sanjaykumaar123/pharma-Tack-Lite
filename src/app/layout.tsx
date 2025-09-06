@@ -4,6 +4,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
 import { Poppins } from 'next/font/google';
 import Header from '@/components/Header';
+import { AuthInitializer } from '@/components/AuthInitializer';
 
 export const metadata: Metadata = {
   title: 'PharmaTrack Lite',
@@ -24,6 +25,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={cn("h-full", poppins.variable)} suppressHydrationWarning>
       <body className={cn('font-body antialiased h-full flex flex-col bg-background')}>
+            <AuthInitializer />
             <Header />
             <main className="flex-1">
               {children}

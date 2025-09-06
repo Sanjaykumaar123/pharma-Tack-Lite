@@ -7,7 +7,7 @@ import { notFound, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import SideEffects from '@/components/SideEffects';
-import { Calendar, Factory, Package, Pill, Boxes, Loader2, CheckCircle, Clock, History, ShoppingCart } from 'lucide-react';
+import { Calendar, Factory, Package, Pill, Boxes, Loader2, CheckCircle, Clock, History, ShoppingCart, LogIn } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,8 @@ import { useCartStore } from '@/hooks/useCartStore';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { CheckoutDialog } from '@/components/CheckoutDialog';
+import { useAuthStore } from '@/hooks/useAuthStore';
+import Link from 'next/link';
 
 export default function MedicineDetailPage() {
   const { medicines, isInitialized } = useMedicineStore();
@@ -23,12 +25,22 @@ export default function MedicineDetailPage() {
   const id = params.id as string;
   const { toast } = useToast();
   const router = useRouter();
+  const { user } = useAuthStore();
 
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
 
   const { addItem } = useCartStore();
 
   const handleAddToCart = () => {
+    if (!user) {
+        toast({
+            variant: 'destructive',
+            title: 'Authentication Required',
+            description: 'Please log in to add items to your cart.',
+        });
+        router.push('/login');
+        return;
+    }
     if (!medicine) return;
     addItem({ id: medicine.id, name: medicine.name, price: medicine.price, quantity: 1 });
     toast({
@@ -38,6 +50,15 @@ export default function MedicineDetailPage() {
   };
 
   const handleBuyNow = () => {
+     if (!user) {
+        toast({
+            variant: 'destructive',
+            title: 'Authentication Required',
+            description: 'Please log in to purchase items.',
+        });
+        router.push('/login');
+        return;
+    }
     if (!medicine) return;
     setIsCheckoutOpen(true);
   };
@@ -70,6 +91,7 @@ export default function MedicineDetailPage() {
   }
 
   const isExpired = new Date(medicine.expDate) < new Date();
+  const isOutOfStock = medicine.stockStatus === 'Out of Stock';
 
   return (
     <>
@@ -152,12 +174,23 @@ export default function MedicineDetailPage() {
                 </div>
               </CardContent>
               <CardFooter className="bg-secondary/30 p-6 flex flex-col sm:flex-row gap-4">
-                <Button onClick={handleAddToCart} size="lg" variant="outline" className="w-full sm:w-auto">
-                    <ShoppingCart className="mr-2 h-5 w-5"/> Add to Cart
-                </Button>
-                <Button onClick={handleBuyNow} size="lg" className="w-full sm:w-auto">
-                    Buy Now
-                </Button>
+                 {user ? (
+                    <>
+                        <Button onClick={handleAddToCart} size="lg" variant="outline" className="w-full sm:w-auto" disabled={isOutOfStock}>
+                            <ShoppingCart className="mr-2 h-5 w-5"/> Add to Cart
+                        </Button>
+                        <Button onClick={handleBuyNow} size="lg" className="w-full sm:w-auto" disabled={isOutOfStock}>
+                            Buy Now
+                        </Button>
+                    </>
+                 ) : (
+                    <Button asChild size="lg" className="w-full sm:w-auto" disabled={isOutOfStock}>
+                        <Link href="/login">
+                           <LogIn className="mr-2 h-5 w-5" />
+                           Login to Purchase
+                        </Link>
+                    </Button>
+                 )}
               </CardFooter>
             </Card>
           </div>

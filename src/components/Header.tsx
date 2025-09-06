@@ -8,8 +8,7 @@ import { LayoutDashboard, BrainCircuit, LogIn, UserPlus, LogOut, User, Factory, 
 import { useEffect, useState } from 'react';
 import { useCartStore } from '@/hooks/useCartStore';
 import { Badge } from './ui/badge';
-import { useAuthStore } from '@/hooks/useAuthStore';
-import { signOutUser } from '@/lib/firebase/auth';
+import { useAuthStore, signOutUser } from '@/hooks/useAuthStore';
 import { useToast } from '@/hooks/use-toast';
 
 const PillIcon = (props: React.SVGProps<SVGSVGElement>) => (
@@ -94,14 +93,13 @@ function CartButton() {
 
 
 export default function Header() {
-  const { user, loading, clearUser } = useAuthStore();
+  const { user, loading, _hasHydrated } = useAuthStore();
   const router = useRouter();
   const { toast } = useToast();
 
   const handleLogout = async () => {
     try {
         await signOutUser();
-        clearUser();
         toast({
             title: "Logged Out",
             description: "You have been successfully logged out."
@@ -121,6 +119,7 @@ export default function Header() {
   const currentRole = user ? roleConfig[roleKey] : null;
   const RoleIcon = currentRole?.icon;
 
+  const showLoading = loading || !_hasHydrated;
 
   return (
     <header className="bg-background/80 backdrop-blur-sm sticky top-0 z-50 border-b">
@@ -150,7 +149,7 @@ export default function Header() {
             </nav>
             <div className="w-px h-6 bg-border mx-2 hidden md:block" />
             <div className="flex items-center gap-2">
-                {loading ? (
+                {showLoading ? (
                     <Loader2 className="h-6 w-6 animate-spin" />
                 ) : user && currentRole && RoleIcon ? (
                      <>

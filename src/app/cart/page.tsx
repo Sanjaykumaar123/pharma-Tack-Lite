@@ -10,11 +10,18 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react';
 import { CheckoutDialog } from '@/components/CheckoutDialog';
+import { useAuthStore } from '@/hooks/useAuthStore';
+import { useToast } from '@/hooks/use-toast';
+import { useRouter } from 'next/navigation';
 
 export default function CartPage() {
   const { items, removeItem, updateQuantity } = useCartStore();
   const [isClient, setIsClient] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const { user } = useAuthStore();
+  const { toast } = useToast();
+  const router = useRouter();
+
 
   useEffect(() => {
     setIsClient(true);
@@ -26,6 +33,15 @@ export default function CartPage() {
 
   const handleCheckout = () => {
     if (items.length === 0) return;
+    if (!user) {
+        toast({
+            variant: 'destructive',
+            title: 'Authentication Required',
+            description: 'Please log in to proceed to checkout.',
+        });
+        router.push('/login');
+        return;
+    }
     setIsCheckoutOpen(true);
   };
 

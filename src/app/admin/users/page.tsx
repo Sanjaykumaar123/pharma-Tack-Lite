@@ -32,10 +32,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu';
-import type { Role } from '@/lib/firebase/auth';
 import { cn } from '@/lib/utils';
-import { getUsers, updateUserRole, type AppUser } from '@/lib/firebase/users';
 import { useToast } from '@/hooks/use-toast';
+import { useAuthStore, Role } from '@/hooks/useAuthStore';
+import { getUsers, updateUserRole } from '@/lib/firebase/users';
+import type { AppUser } from '@/lib/firebase/users';
+
 
 const roleConfig: Record<Role, { icon: React.ElementType; color: string; label: string }> = {
   customer: { icon: User, color: 'bg-blue-500/20 text-blue-600', label: 'Customer' },
@@ -50,22 +52,20 @@ export default function UserManagementPage() {
 
   useEffect(() => {
     const fetchUsers = async () => {
+      setLoading(true);
       try {
-        setLoading(true);
         const userList = await getUsers();
         setUsers(userList);
       } catch (error) {
-        toast({
+         toast({
           variant: 'destructive',
           title: 'Failed to load users',
-          description: 'There was a problem fetching the user list. Please try again later.',
+          description: 'There was a problem fetching the user list from the database.',
         });
-        console.error(error);
       } finally {
         setLoading(false);
       }
-    };
-
+    }
     fetchUsers();
   }, [toast]);
 
@@ -77,15 +77,14 @@ export default function UserManagementPage() {
       );
       toast({
         title: 'Role Updated',
-        description: `User's role has been successfully changed to ${newRole}.`,
+        description: `User's role has been changed to ${newRole}.`,
       });
     } catch (error) {
-      toast({
+       toast({
         variant: 'destructive',
-        title: 'Failed to update role',
-        description: 'There was a problem updating the user role. Please try again.',
+        title: 'Update Failed',
+        description: 'There was an error updating the user role.',
       });
-      console.error(error);
     }
   };
 
@@ -96,7 +95,7 @@ export default function UserManagementPage() {
           <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl font-headline flex items-center gap-2">
             <Users className="h-8 w-8" /> User Management
           </h1>
-          <p className="text-muted-foreground mt-1">View and manage user roles and permissions.</p>
+          <p className="text-muted-foreground mt-1">View and manage user roles and permissions from the database.</p>
         </div>
         <Link href="/admin/dashboard" passHref>
           <Button variant="outline">
@@ -109,7 +108,7 @@ export default function UserManagementPage() {
       <Card>
         <CardHeader>
           <CardTitle>All System Users</CardTitle>
-          <CardDescription>A list of all users registered in the system.</CardDescription>
+          <CardDescription>A list of all users registered in the Firestore database.</CardDescription>
         </CardHeader>
         <CardContent>
           {loading ? (

@@ -30,6 +30,7 @@ import { useCartStore } from '@/hooks/useCartStore';
 import { useToast } from '@/hooks/use-toast';
 import type { CartItem } from '@/types/medicine';
 import { useState } from 'react';
+import { useAuthStore } from '@/hooks/useAuthStore';
 
 const formSchema = z.object({
   shippingAddress: z.string().min(10, 'Please enter a valid address.'),
@@ -49,6 +50,7 @@ export function CheckoutDialog({ isOpen, onClose, items }: CheckoutDialogProps) 
   const { addOrder } = useOrderStore();
   const { clearCart } = useCartStore();
   const { toast } = useToast();
+  const { user } = useAuthStore();
   const [loading, setLoading] = useState(false);
 
   const form = useForm<FormValues>({
@@ -64,13 +66,23 @@ export function CheckoutDialog({ isOpen, onClose, items }: CheckoutDialogProps) 
   const finalTotal = total + tax;
 
   const onSubmit = async (values: FormValues) => {
+    if (!user) {
+        toast({
+            variant: 'destructive',
+            title: 'Authentication Required',
+            description: 'Please log in to place an order.',
+        });
+        router.push('/login');
+        return;
+    }
+
     setLoading(true);
     
     // Simulate API call
     await new Promise(res => setTimeout(res, 500));
 
     addOrder({
-      customerName: 'Guest Customer', // Simulated user
+      customerName: user?.firstName ? `${user.firstName} ${user.lastName}` : 'Customer', // Use authenticated user's name
       items: items.map(item => ({ medicineId: item.id, name: item.name, quantity: item.quantity, price: item.price })),
       total: finalTotal,
       status: 'Pending',
@@ -84,14 +96,15 @@ export function CheckoutDialog({ isOpen, onClose, items }: CheckoutDialogProps) 
     });
 
     // Clear the whole cart if checkout is successful from cart page
-    if(router.pathname === '/cart') {
-      clearCart();
+    // A simple heuristic to see if we are in the main cart (vs. buy now)
+    if (items.length === useCartStore.getState().items.length) { 
+        clearCart();
     }
     
     form.reset();
     onClose();
     setLoading(false);
-    router.push('/medicines');
+    router.push('/admin/orders'); // Redirect to a confirmation/orders page
   };
 
   return (

@@ -14,6 +14,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  CardFooter,
 } from "@/components/ui/card";
 import {
   Form,
@@ -24,23 +25,16 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { LogIn, Loader2 } from "lucide-react";
+import { LogIn, Loader2, Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { signInWithEmail, Role } from "@/lib/firebase/auth";
+import { signInWithEmailAndPassword } from "@/lib/firebase/auth";
 import { useAuthStore } from "@/hooks/useAuthStore";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 
 
 const formSchema = z.object({
     email: z.string().email({ message: "Please enter a valid email address." }),
     password: z.string().min(6, { message: "Password must be at least 6 characters."}),
-    role: z.enum(["customer", "manufacturer", "admin"]),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -48,38 +42,34 @@ type FormValues = z.infer<typeof formSchema>;
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const { setUser } = useAuthStore();
   const [isLoading, setIsLoading] = useState(false);
+  const { user } = useAuthStore();
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      email: "",
-      password: "",
-      role: "customer",
+      email: "customer@test.com",
+      password: "password",
     },
   });
 
   const onSubmit = async (values: FormValues) => {
       setIsLoading(true);
       try {
-        const user = await signInWithEmail(values.email, values.password, values.role as Role);
+        const user = await signInWithEmailAndPassword(values.email, values.password);
         if (user) {
-            setUser({
-                uid: user.uid,
-                email: user.email!,
-                role: values.role as Role
-            });
-
             toast({
                 title: "Login Successful",
-                description: "Welcome back!",
+                description: `Welcome back, ${user.email}!`,
             });
-
+            
+            // The role is now part of the user object in the auth store
+            const userRole = useAuthStore.getState().user?.role;
+            
             // Redirect based on role
-            if (values.role === 'admin') {
+            if (userRole === 'admin') {
                 router.push('/admin/dashboard');
-            } else if (values.role === 'manufacturer') {
+            } else if (userRole === 'manufacturer') {
                 router.push('/manufacturer/dashboard');
             } else {
                 router.push('/customer/dashboard');
@@ -106,34 +96,12 @@ export default function LoginPage() {
             </div>
           <CardTitle className="text-2xl font-bold">Login</CardTitle>
           <CardDescription>
-            Select your role and enter your credentials to login.
+            Enter your credentials to login to your account.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4">
-              <FormField
-                control={form.control}
-                name="role"
-                render={({ field }) => (
-                    <FormItem>
-                        <FormLabel>Your Role</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                            <FormControl>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select a role" />
-                                </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                                <SelectItem value="customer">Customer</SelectItem>
-                                <SelectItem value="manufacturer">Manufacturer</SelectItem>
-                                <SelectItem value="admin">Admin</SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <FormMessage />
-                    </FormItem>
-                )}
-               />
               <FormField
                 control={form.control}
                 name="email"
@@ -176,8 +144,16 @@ export default function LoginPage() {
             </Link>
           </div>
         </CardContent>
+        <CardFooter>
+            <Alert>
+                <Info className="h-4 w-4" />
+                <AlertTitle>Test Credentials</AlertTitle>
+                <AlertDescription>
+                    You can use <code className="font-mono bg-muted p-1 rounded">customer@test.com</code>, <code className="font-mono bg-muted p-1 rounded">manufacturer@test.com</code>, or <code className="font-mono bg-muted p-1 rounded">admin@test.com</code>. The password for all roles is: <code className="font-mono bg-muted p-1 rounded">password</code>
+                </AlertDescription>
+            </Alert>
+        </CardFooter>
       </Card>
     </div>
   );
 }
-

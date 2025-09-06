@@ -21,51 +21,60 @@ interface AuthState {
   loading: boolean;
   setUser: (user: AuthUser | null) => void;
   clearUser: () => void;
+  _hasHydrated: boolean;
+  setHasHydrated: (state: boolean) => void;
 }
 
 export const useAuthStore = create<AuthState>()(
     persist(
         (set) => ({
             user: null,
-            loading: true, // Initially loading until auth state is determined
-            setUser: (user) => set({ user, loading: false }),
+            loading: true,
+            setUser: (user) => set({ user: user, loading: false }),
             clearUser: () => set({ user: null, loading: false }),
+             _hasHydrated: false,
+            setHasHydrated: (state) => {
+                set({
+                _hasHydrated: state
+                });
+            }
         }),
         {
-            name: 'auth-storage',
+            name: 'pharmatrack-auth-storage',
             storage: createJSONStorage(() => sessionStorage),
+             onRehydrateStorage: () => (state) => {
+                if(state) state.setHasHydrated(true);
+            }
         }
     )
 );
 
+
 // This function listens to Firebase's auth state changes
 // and keeps our Zustand store in sync.
-onAuthStateChanged(auth, async (firebaseUser: User | null) => {
+export const initializeAuthListener = () => onAuthStateChanged(auth, async (firebaseUser: User | null) => {
+    const { setUser, clearUser } = useAuthStore.getState();
     if (firebaseUser) {
-        // User is signed in. Fetch their role from Firestore.
         const userDocRef = doc(db, 'users', firebaseUser.uid);
         const userDoc = await getDoc(userDocRef);
 
         if (userDoc.exists()) {
             const userData = userDoc.data();
-            useAuthStore.getState().setUser({
+            setUser({
                 uid: firebaseUser.uid,
                 email: firebaseUser.email!,
-                role: userData.role || 'customer', // Default to customer
+                role: userData.role || 'customer',
                 firstName: userData.firstName,
                 lastName: userData.lastName,
             });
         } else {
-             // This case can happen if user doc creation fails during signup.
-             // We'll log them in with a default role.
-             useAuthStore.getState().setUser({
+             setUser({
                 uid: firebaseUser.uid,
                 email: firebaseUser.email!,
                 role: 'customer',
             });
         }
     } else {
-        // User is signed out.
-        useAuthStore.getState().clearUser();
+        clearUser();
     }
 });

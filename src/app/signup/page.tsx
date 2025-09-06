@@ -26,7 +26,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { UserPlus, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { signUpWithEmail } from "@/lib/firebase/auth";
+import { signUpWithEmailAndPassword } from "@/lib/firebase/auth";
 
 const formSchema = z.object({
   firstName: z.string().min(1, { message: "First name is required." }),
@@ -55,11 +55,12 @@ export default function SignupPage() {
   const onSubmit = async (values: FormValues) => {
     setIsLoading(true);
     try {
-      const user = await signUpWithEmail({
+      const user = await signUpWithEmailAndPassword({
         email: values.email,
         password: values.password,
         firstName: values.firstName,
         lastName: values.lastName,
+        role: 'customer'
       });
 
       if (user) {

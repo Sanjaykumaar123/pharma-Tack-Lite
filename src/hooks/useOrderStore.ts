@@ -37,8 +37,8 @@ export const useOrderStore = create<OrderState>()(
       },
     }),
     {
-      name: 'order-storage',
-      storage: createJSONStorage(() => sessionStorage),
+      name: 'pharmatrack-order-storage',
+      storage: createJSONStorage(() => localStorage),
     }
   )
 );

@@ -12,13 +12,15 @@ import {
   CardContent,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { CheckCircle, ShoppingCart } from 'lucide-react';
+import { CheckCircle, LogIn, ShoppingCart } from 'lucide-react';
 import type { Medicine } from '@/types/medicine';
 import { Badge } from './ui/badge';
 import { cn } from '@/lib/utils';
 import { useCartStore } from '@/hooks/useCartStore';
 import { useToast } from '@/hooks/use-toast';
-import { CheckoutDialog } from './CheckoutDialog';
+import { CheckoutDialog } from '@/components/CheckoutDialog';
+import { useAuthStore } from '@/hooks/useAuthStore';
+import { useRouter } from 'next/navigation';
 
 
 interface MedicineCardProps {
@@ -29,12 +31,23 @@ export function MedicineCard({ medicine }: MedicineCardProps) {
   const isOutOfStock = medicine.stockStatus === 'Out of Stock';
   const { addItem } = useCartStore();
   const { toast } = useToast();
+  const { user } = useAuthStore();
+  const router = useRouter();
   
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (!user) {
+        toast({
+            variant: 'destructive',
+            title: 'Authentication Required',
+            description: 'Please log in to add items to your cart.',
+        });
+        router.push('/login');
+        return;
+    }
     addItem({ id: medicine.id, name: medicine.name, price: medicine.price, quantity: 1 });
     toast({
       title: "Added to Cart",
@@ -45,6 +58,15 @@ export function MedicineCard({ medicine }: MedicineCardProps) {
   const handleBuyNow = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+     if (!user) {
+        toast({
+            variant: 'destructive',
+            title: 'Authentication Required',
+            description: 'Please log in to purchase items.',
+        });
+        router.push('/login');
+        return;
+    }
     setIsCheckoutOpen(true);
   };
 
@@ -75,18 +97,31 @@ export function MedicineCard({ medicine }: MedicineCardProps) {
                       medicine.stockStatus === 'In Stock' && 'text-green-600',
                       medicine.stockStatus === 'Low Stock' && 'text-yellow-600',
                       medicine.stockStatus === 'Out of Stock' && 'text-red-600'
-                  )}>{medicine.stockStatus}</span></p>
+                  )}>
+                    {medicine.stockStatus}
+                  </span></p>
               </div>
           </Link>
       </CardContent>
-      <CardFooter className="mt-auto pt-4 flex flex-col sm:flex-row gap-2">
-          <Button onClick={handleAddToCart} size="sm" variant="outline" className="w-full" disabled={isOutOfStock}>
-              <ShoppingCart className="mr-2 h-4 w-4"/> Add to Cart
-          </Button>
-          <Button onClick={handleBuyNow} size="sm" className="w-full" disabled={isOutOfStock}>
-              Buy Now
-          </Button>
-      </CardFooter>
+       <CardFooter className="mt-auto pt-4 flex flex-col sm:flex-row gap-2">
+            {user ? (
+                <>
+                    <Button onClick={handleAddToCart} size="sm" variant="outline" className="w-full" disabled={isOutOfStock}>
+                        <ShoppingCart className="mr-2 h-4 w-4"/> Add to Cart
+                    </Button>
+                    <Button onClick={handleBuyNow} size="sm" className="w-full" disabled={isOutOfStock}>
+                        Buy Now
+                    </Button>
+                </>
+            ) : (
+                <Button asChild size="sm" className="w-full" disabled={isOutOfStock}>
+                    <Link href="/login">
+                        <LogIn className="mr-2 h-4 w-4" />
+                        Login to Purchase
+                    </Link>
+                </Button>
+            )}
+        </CardFooter>
     </Card>
     <CheckoutDialog
         isOpen={isCheckoutOpen}

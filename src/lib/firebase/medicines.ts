@@ -15,7 +15,7 @@ import type { Medicine, NewMedicine, UpdateMedicine } from '@/types/medicine';
 const medicinesCollection = collection(db, 'medicines');
 
 // Helper to determine stock status
-const getStockStatus = (quantity: number): Medicine['stock']['status'] => {
+const getStockStatus = (quantity: number): Medicine['stockStatus'] => {
     if (quantity <= 0) return 'Out of Stock';
     if (quantity <= 50) return 'Low Stock';
     return 'In Stock';
@@ -34,10 +34,7 @@ export async function getMedicinesFromFirestore(): Promise<Medicine[]> {
                 id: doc.id,
                 ...data,
                 // Ensure stock object is correctly formed
-                stock: {
-                    quantity: data.quantity,
-                    status: getStockStatus(data.quantity)
-                }
+                stockStatus: getStockStatus(data.quantity)
             } as Medicine;
         });
     } catch (error) {
@@ -55,12 +52,13 @@ export async function addMedicineToFirestore(payload: NewMedicine): Promise<Medi
             ...payload,
             supplyChainStatus: 'At Manufacturer',
             onChain: false, // Simulating initial off-chain state
+            listingStatus: 'Pending',
             createdAt: serverTimestamp(),
             history: [
                 {
                     timestamp: new Date().toISOString(),
                     action: 'CREATED',
-                    changes: 'Batch registered in the database.'
+                    changes: 'Batch registered in the database. Awaiting Admin Approval.'
                 }
             ]
         };
@@ -78,10 +76,7 @@ export async function addMedicineToFirestore(payload: NewMedicine): Promise<Medi
             ...docData,
             mfgDate: payload.mfgDate,
             expDate: payload.expDate,
-            stock: {
-                quantity: payload.quantity,
-                status: getStockStatus(payload.quantity)
-            }
+            stockStatus: getStockStatus(payload.quantity)
         } as Medicine;
 
     } catch (error) {
@@ -134,10 +129,7 @@ export async function updateMedicineInFirestore(id: string, payload: UpdateMedic
 
         return { 
             ...payload, 
-            stock: payload.quantity ? {
-                quantity: payload.quantity,
-                status: getStockStatus(payload.quantity)
-            } : undefined
+            stockStatus: payload.quantity ? getStockStatus(payload.quantity) : undefined
         };
 
     } catch (error) {

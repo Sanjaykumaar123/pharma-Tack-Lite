@@ -2,12 +2,13 @@
 import {
   getAuth,
   createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
+  signInWithEmailAndPassword as firebaseSignIn,
   signOut,
   User,
 } from 'firebase/auth';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { app, db } from '../firebase';
+import { createUserProfile } from './users';
 
 export const auth = getAuth(app);
 
@@ -18,25 +19,23 @@ interface SignUpPayload {
     password: string;
     firstName: string;
     lastName: string;
+    role: Role;
 }
 
 // ========================================================
 // SIGN UP
 // ========================================================
-export async function signUpWithEmail({ email, password, firstName, lastName }: SignUpPayload): Promise<User> {
+export async function signUpWithEmailAndPassword({ email, password, firstName, lastName, role }: SignUpPayload): Promise<User> {
   try {
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
     const user = userCredential.user;
 
     // After creating the user, save their role and other info in Firestore
-    const userDocRef = doc(db, 'users', user.uid);
-    await setDoc(userDocRef, {
-      uid: user.uid,
-      email: user.email,
-      role: 'customer', // Default role for new sign-ups
-      firstName,
-      lastName,
-      createdAt: new Date().toISOString(),
+    await createUserProfile(user.uid, {
+        email,
+        firstName,
+        lastName,
+        role
     });
 
     return user;
@@ -58,10 +57,10 @@ export async function signUpWithEmail({ email, password, firstName, lastName }: 
 // ========================================================
 // SIGN IN
 // ========================================================
-export async function signInWithEmail(email: string, password: string, role: Role): Promise<User> {
+export async function signInWithEmailAndPassword(email: string, password: string): Promise<User> {
    let userCredential;
    try {
-    userCredential = await signInWithEmailAndPassword(auth, email, password);
+    userCredential = await firebaseSignIn(auth, email, password);
   } catch (error: any) {
      // Handle Firebase-specific auth errors first
     switch (error.code) {
@@ -78,24 +77,6 @@ export async function signInWithEmail(email: string, password: string, role: Rol
   }
     
   const user = userCredential.user;
-
-  // If login was successful, now verify the role from Firestore
-  const userDocRef = doc(db, 'users', user.uid);
-  const userDoc = await getDoc(userDocRef);
-
-  if (!userDoc.exists()) {
-    // This case is critical. If the user exists in Auth but not Firestore.
-    await signOut(auth); // Log them out for security
-    throw new Error("Your user account was not found in the database. Please contact support.");
-  }
-  
-  if (userDoc.data().role !== role) {
-    // Role doesn't match, sign them out and throw a specific error
-    await signOut(auth);
-    throw new Error(`You do not have permission to log in as a ${role}.`);
-  }
-
-  // If all checks pass, return the user
   return user;
 }
 

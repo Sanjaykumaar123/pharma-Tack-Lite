@@ -6,12 +6,6 @@ import { db } from '../firebase';
 import mockData from '../../../MOCK_DATA.json';
 import type { Medicine } from '@/types/medicine';
 
-const getStockStatus = (quantity: number): Medicine['stock']['status'] => {
-    if (quantity <= 0) return 'Out of Stock';
-    if (quantity <= 50) return 'Low Stock';
-    return 'In Stock';
-};
-
 export async function seedDatabase() {
     const medicinesCollection = collection(db, 'medicines');
     const batch = writeBatch(db);
@@ -19,7 +13,6 @@ export async function seedDatabase() {
     mockData.forEach((medicine) => {
         const docRef = doc(medicinesCollection, medicine.id);
         
-        // Correctly structure the data for Firestore
         const data = {
             name: medicine.name,
             manufacturer: medicine.manufacturer,
@@ -31,7 +24,8 @@ export async function seedDatabase() {
             description: medicine.description,
             supplyChainStatus: medicine.supplyChainStatus,
             history: medicine.history || [],
-            quantity: medicine.quantity // Keep the top-level quantity for Firestore
+            quantity: medicine.quantity,
+            listingStatus: 'Approved' // Set default status to Approved for seeded data
         };
 
         batch.set(docRef, data);
@@ -40,8 +34,9 @@ export async function seedDatabase() {
     try {
         await batch.commit();
         console.log("Database seeded successfully!");
+        return { success: true, message: "Database seeded successfully!" };
     } catch (error) {
         console.error("Error seeding database: ", error);
-        throw new Error("Failed to seed database.");
+        return { success: false, message: "Failed to seed database." };
     }
 }
