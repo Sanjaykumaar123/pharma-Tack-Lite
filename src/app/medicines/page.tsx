@@ -15,19 +15,16 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 const ITEMS_PER_PAGE = 12;
 
 function MedicinesPageContent() {
-  const { medicines, error, isInitialized } = useMedicineStore();
+  const { medicines, error, loading } = useMedicineStore();
   
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   
   const filteredMedicines = useMemo(() => {
     if (!medicines) return [];
-    // Customers only see 'Approved' medicines
     return medicines.filter((med) => {
-      const isApproved = med.listingStatus === 'Approved';
-      const matchesSearch = med.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                            med.batchNo.toLowerCase().includes(searchTerm.toLowerCase());
-      return isApproved && matchesSearch;
+      return med.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+             med.batchNo.toLowerCase().includes(searchTerm.toLowerCase());
     });
   }, [searchTerm, medicines]);
 
@@ -44,11 +41,11 @@ function MedicinesPageContent() {
   }, [searchTerm]);
 
 
-  if (!isInitialized) {
+  if (loading) {
       return (
           <div className="flex h-full flex-col items-center justify-center">
               <Loader2 className="h-10 w-10 animate-spin text-primary" />
-              <p className="mt-4 text-lg text-muted-foreground">Loading Inventory from Local File...</p>
+              <p className="mt-4 text-lg text-muted-foreground">Loading Inventory from the Ledger...</p>
           </div>
       )
   }
@@ -128,7 +125,7 @@ function MedicinesPageContent() {
           <div className="text-center py-10 px-6 bg-card rounded-lg border">
             <h3 className="text-lg font-semibold text-foreground">No Results Found</h3>
             <p className="text-muted-foreground mt-2">
-              We couldn't find any approved medicine matching your search criteria.
+              We couldn't find any medicine matching your search criteria.
             </p>
           </div>
         )}

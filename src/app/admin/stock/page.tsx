@@ -34,25 +34,19 @@ import {
   Factory,
   Truck,
   Building,
-  PlusCircle,
-  Pencil,
-  ThumbsUp,
 } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { ChartContainer, ChartConfig, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { BarChart, Bar, Rectangle, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 
-import type { Medicine, SupplyChainStatus, ListingStatus } from '@/types/medicine';
+import type { Medicine, SupplyChainStatus } from '@/types/medicine';
 import { cn } from '@/lib/utils';
 import { useMedicineStore } from '@/hooks/useMedicineStore';
-import { AddEditMedicineDialog } from '@/components/AddEditMedicineDialog';
-import { useToast } from '@/hooks/use-toast';
 
 type StockStatus = Medicine['stockStatus'];
 type SortKey = keyof Pick<Medicine, 'name' | 'manufacturer' | 'expDate' | 'quantity' | 'supplyChainStatus'>;
@@ -79,21 +73,12 @@ const supplyChainStatusConfig: Record<SupplyChainStatus, { icon: React.ElementTy
     'At Pharmacy': { icon: Building, label: 'At Pharmacy' },
 }
 
-const listingStatusConfig: Record<ListingStatus, { icon: React.ElementType, label: string, color: string }> = {
-    'Pending': { icon: Clock, label: 'Pending', color: 'bg-yellow-100 text-yellow-800 border-yellow-200' },
-    'Approved': { icon: CheckCircle, label: 'Approved', color: 'bg-green-100 text-green-800 border-green-200' },
-}
-
 
 export default function StockManagementPage() {
-  const { medicines, isInitialized, approveMedicine } = useMedicineStore();
-  const { toast } = useToast();
+  const { medicines, loading } = useMedicineStore();
   
   const [filter, setFilter] = useState<StockStatus | 'All'>('All');
   const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: 'ascending' | 'descending' } | null>(null);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [selectedMedicine, setSelectedMedicine] = useState<Medicine | null>(null);
-
   
    const summary = useMemo(() => {
     return medicines.reduce(
@@ -165,37 +150,12 @@ export default function StockManagementPage() {
       }));
   }, [medicines]);
 
-  const handleAddClick = () => {
-    setSelectedMedicine(null);
-    setIsDialogOpen(true);
-  };
 
-  const handleEditClick = (medicine: Medicine) => {
-    setSelectedMedicine(medicine);
-    setIsDialogOpen(true);
-  };
-
-  const handleApproveClick = async (medicine: Medicine) => {
-    const approved = await approveMedicine(medicine.id);
-    if(approved) {
-        toast({
-            title: 'Medicine Approved',
-            description: `${medicine.name} is now approved and visible to customers.`
-        })
-    } else {
-        toast({
-            variant: 'destructive',
-            title: 'Approval Failed',
-            description: 'There was an error approving the medicine.'
-        })
-    }
-  }
-
-  if (!isInitialized) {
+  if (loading) {
       return (
           <div className="flex items-center justify-center h-[calc(100vh-8rem)]">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              <p className="ml-4 text-lg">Loading Local Inventory...</p>
+              <p className="ml-4 text-lg">Loading Inventory from Firestore...</p>
           </div>
       )
   }
@@ -208,20 +168,14 @@ export default function StockManagementPage() {
             <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl font-headline">
               Stock Management
             </h1>
-            <p className="text-muted-foreground mt-1">Oversee the entire inventory and manage approvals.</p>
+            <p className="text-muted-foreground mt-1">Oversee the entire inventory from the decentralized ledger.</p>
           </div>
-          <div className="flex items-center gap-4">
-            <Button onClick={handleAddClick}>
-                <PlusCircle className="mr-2 h-5 w-5" />
-                Add New Medicine
+          <Link href="/admin/dashboard" passHref>
+            <Button variant="outline">
+              <Home className="mr-2 h-5 w-5" />
+              Admin Dashboard
             </Button>
-            <Link href="/admin/dashboard" passHref>
-                <Button variant="outline">
-                <Home className="mr-2 h-5 w-5" />
-                Admin Dashboard
-                </Button>
-            </Link>
-          </div>
+          </Link>
         </div>
 
         {/* Summary Cards */}
@@ -236,7 +190,7 @@ export default function StockManagementPage() {
             </CardContent>
           </Card>
           {Object.entries(summary).map(([status, count]) => {
-            if (status === 'Total') return null;
+            if (status === 'Total' || !count) return null;
             const config = statusConfig[status as StockStatus];
             const Icon = config.icon;
             return (
@@ -276,18 +230,13 @@ export default function StockManagementPage() {
                       <TableHead className="text-right">
                           <Button variant="ghost" onClick={() => requestSort('quantity')}>Quantity {getSortIcon('quantity')}</Button>
                       </TableHead>
-                      <TableHead>Approval Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                      <TableHead>Ledger Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {sortedAndFilteredMedicines.map((med) => {
                        const supplyChainInfo = supplyChainStatusConfig[med.supplyChainStatus];
                        const SupplyChainIcon = supplyChainInfo.icon;
-                       // FIX: Provide a fallback for listingStatus to prevent crash
-                       const currentListingStatus = med.listingStatus || 'Pending';
-                       const listingInfo = listingStatusConfig[currentListingStatus];
-                       const ListingIcon = listingInfo.icon;
                        return (
                       <TableRow key={med.id}>
                         <TableCell className="font-medium">{med.name}</TableCell>
@@ -299,35 +248,10 @@ export default function StockManagementPage() {
                         </TableCell>
                         <TableCell className="text-right">{med.quantity}</TableCell>
                         <TableCell>
-                           <Badge variant="secondary" className={cn('font-medium', listingInfo.color)}>
-                            <ListingIcon className="h-3 w-3 mr-1" />
-                            {listingInfo.label}
+                           <Badge variant={med.onChain ? "secondary" : "destructive"} className={cn(med.onChain ? 'bg-green-100 text-green-800 border-green-200' : 'bg-yellow-100 text-yellow-800 border-yellow-200')}>
+                            {med.onChain ? <CheckCircle className="h-3 w-3 mr-1" /> : <Clock className="h-3 w-3 mr-1" />}
+                            {med.onChain ? 'Confirmed' : 'Pending'}
                            </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" className="h-8 w-8 p-0">
-                                <span className="sr-only">Open menu</span>
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => handleEditClick(med)}>
-                                <Pencil className="mr-2 h-4 w-4" />
-                                <span>Edit</span>
-                              </DropdownMenuItem>
-                              {currentListingStatus === 'Pending' && (
-                                <>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem onClick={() => handleApproveClick(med)} className="text-green-600 focus:bg-green-50 focus:text-green-700">
-                                    <ThumbsUp className="mr-2 h-4 w-4" />
-                                    <span>Approve</span>
-                                  </DropdownMenuItem>
-                                </>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
                         </TableCell>
                       </TableRow>
                        )
@@ -358,11 +282,6 @@ export default function StockManagementPage() {
           </Card>
         </div>
       </div>
-      <AddEditMedicineDialog 
-        isOpen={isDialogOpen}
-        onClose={() => setIsDialogOpen(false)}
-        medicine={selectedMedicine}
-      />
     </>
   );
 }

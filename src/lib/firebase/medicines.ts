@@ -7,9 +7,10 @@ import {
     updateDoc, 
     serverTimestamp,
     query,
-    orderBy
+    orderBy,
+    getDoc
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db } from './config';
 import type { Medicine, NewMedicine, UpdateMedicine } from '@/types/medicine';
 
 const medicinesCollection = collection(db, 'medicines');
@@ -33,7 +34,6 @@ export async function getMedicinesFromFirestore(): Promise<Medicine[]> {
             return {
                 id: doc.id,
                 ...data,
-                // Ensure stock object is correctly formed
                 stockStatus: getStockStatus(data.quantity)
             } as Medicine;
         });
@@ -52,13 +52,12 @@ export async function addMedicineToFirestore(payload: NewMedicine): Promise<Medi
             ...payload,
             supplyChainStatus: 'At Manufacturer',
             onChain: false, // Simulating initial off-chain state
-            listingStatus: 'Pending',
             createdAt: serverTimestamp(),
             history: [
                 {
                     timestamp: new Date().toISOString(),
                     action: 'CREATED',
-                    changes: 'Batch registered in the database. Awaiting Admin Approval.'
+                    changes: 'Batch registered in the database.'
                 }
             ]
         };
@@ -74,8 +73,6 @@ export async function addMedicineToFirestore(payload: NewMedicine): Promise<Medi
         return {
             id: docRef.id,
             ...docData,
-            mfgDate: payload.mfgDate,
-            expDate: payload.expDate,
             stockStatus: getStockStatus(payload.quantity)
         } as Medicine;
 
@@ -91,46 +88,53 @@ export async function addMedicineToFirestore(payload: NewMedicine): Promise<Medi
 // ========================================================
 export async function updateMedicineInFirestore(id: string, payload: UpdateMedicine): Promise<Partial<Medicine>> {
      try {
-        const medicineDoc = doc(db, 'medicines', id);
+        const medicineDocRef = doc(db, 'medicines', id);
 
         const updatedPayload: Record<string, any> = { ...payload };
 
-        // Add a new history entry
-        const changes = Object.entries(payload).map(([key, value]) => {
-            if(value !== undefined) {
-                 return `${key} updated`;
-            }
-            return null;
-        }).filter(Boolean).join(', ');
-        
-        if (changes) {
-            const originalDoc = (await getDocs(query(medicinesCollection))).docs.find(d => d.id === id);
-            const originalData = originalDoc?.data();
-            const existingHistory = originalData?.history || [];
+        // Get the current document to compare changes for history
+        const originalDocSnap = await getDoc(medicineDocRef);
+        const originalData = originalDocSnap.data();
 
-            updatedPayload.history = [
-                ...existingHistory,
-                {
-                    timestamp: new Date().toISOString(),
-                    action: 'UPDATED',
-                    changes: changes
+        // Add a new history entry
+        if (originalData) {
+            const changes = Object.entries(payload).map(([key, value]) => {
+                if (value !== undefined && originalData[key] !== value) {
+                     return `${key} updated`;
                 }
-            ];
+                return null;
+            }).filter(Boolean).join(', ');
+            
+            if (changes) {
+                const existingHistory = originalData.history || [];
+                updatedPayload.history = [
+                    ...existingHistory,
+                    {
+                        timestamp: new Date().toISOString(),
+                        action: 'UPDATED',
+                        changes: changes
+                    }
+                ];
+            }
         }
 
 
-        await updateDoc(medicineDoc, updatedPayload);
+        await updateDoc(medicineDocRef, updatedPayload);
 
         // Simulate on-chain confirmation
-        updateDoc(medicineDoc, { onChain: false });
+        updateDoc(medicineDocRef, { onChain: false });
         setTimeout(() => {
-            updateDoc(medicineDoc, { onChain: true });
+            updateDoc(medicineDocRef, { onChain: true });
         }, 1500);
 
+        const updatedDoc = { ...originalData, ...updatedPayload };
+
         return { 
-            ...payload, 
-            stockStatus: payload.quantity ? getStockStatus(payload.quantity) : undefined
-        };
+            ...updatedPayload, 
+            stockStatus: updatedPayload.quantity !== undefined 
+                ? getStockStatus(updatedPayload.quantity) 
+                : getStockStatus(originalData?.quantity || 0)
+        } as Partial<Medicine>;
 
     } catch (error) {
         console.error("Error updating medicine in Firestore: ", error);

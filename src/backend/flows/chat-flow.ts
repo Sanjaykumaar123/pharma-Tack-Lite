@@ -64,7 +64,7 @@ Available Medicines:
   - Batch Number: {{batchNo}}
   - Expiry Date: {{expDate}}
   - Description: {{description}}
-  - Stock: {{stock.quantity}} units, status is {{stock.status}}
+  - Stock: {{quantity}} units, status is {{stockStatus}}
 {{/each}}
 
 Chat History:
